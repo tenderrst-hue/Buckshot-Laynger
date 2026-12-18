@@ -54,12 +54,37 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: Inspect failing Kotlin source
+      - name: Fix Kotlin expression-body return
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
-          echo "---- Game.kt lines 20-48 ----"
-          nl -ba app/src/main/java/com/buckshot/launcher/Game.kt | sed -n '20,48p'
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/buckshot/launcher/Game.kt")
+          s = p.read_text()
+          old = """        fun info(pkg: String): GameSource? = try {
+                    val pi = pm.getPackageInfo(pkg, 0)
+                    val ai = pi.applicationInfo ?: return null
+                    val apks = ArrayList<File>()
+                    apks.add(File(ai.sourceDir))
+                    ai.splitSourceDirs?.forEach { apks.add(File(it)) }
+                    GameSource(pkg, pi.versionName ?: "?", versionCode(pi), apks, true)
+                } catch (_: PackageManager.NameNotFoundException) { null }"""
+          new = """        fun info(pkg: String): GameSource? {
+                    return try {
+                        val pi = pm.getPackageInfo(pkg, 0)
+                        val ai = pi.applicationInfo ?: return null
+                        val apks = ArrayList<File>()
+                        apks.add(File(ai.sourceDir))
+                        ai.splitSourceDirs?.forEach { apks.add(File(it)) }
+                        GameSource(pkg, pi.versionName ?: "?", versionCode(pi), apks, true)
+                    } catch (_: PackageManager.NameNotFoundException) { null }
+                }"""
+          if old not in s:
+              raise SystemExit("Expected Game.kt block did not match; refusing an unsafe patch")
+          p.write_text(s.replace(old, new, 1))
+          PY
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
