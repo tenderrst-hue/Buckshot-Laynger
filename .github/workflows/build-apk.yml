@@ -3,9 +3,6 @@ name: Build Buckshot Launcher APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'BuckshotLauncher.zip'
-      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
