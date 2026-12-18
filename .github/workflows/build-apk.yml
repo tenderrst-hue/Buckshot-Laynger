@@ -62,28 +62,18 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/buckshot/launcher/Game.kt")
-          s = p.read_text()
-          old = """        fun info(pkg: String): GameSource? = try {
-                    val pi = pm.getPackageInfo(pkg, 0)
-                    val ai = pi.applicationInfo ?: return null
-                    val apks = ArrayList<File>()
-                    apks.add(File(ai.sourceDir))
-                    ai.splitSourceDirs?.forEach { apks.add(File(it)) }
-                    GameSource(pkg, pi.versionName ?: "?", versionCode(pi), apks, true)
-                } catch (_: PackageManager.NameNotFoundException) { null }"""
-          new = """        fun info(pkg: String): GameSource? {
-                    return try {
-                        val pi = pm.getPackageInfo(pkg, 0)
-                        val ai = pi.applicationInfo ?: return null
-                        val apks = ArrayList<File>()
-                        apks.add(File(ai.sourceDir))
-                        ai.splitSourceDirs?.forEach { apks.add(File(it)) }
-                        GameSource(pkg, pi.versionName ?: "?", versionCode(pi), apks, true)
-                    } catch (_: PackageManager.NameNotFoundException) { null }
-                }"""
-          if old not in s:
-              raise SystemExit("Expected Game.kt block did not match; refusing an unsafe patch")
-          p.write_text(s.replace(old, new, 1))
+          lines = p.read_text().splitlines()
+          starts = [i for i, line in enumerate(lines) if "fun info(pkg: String): GameSource? = try {" in line]
+          if len(starts) != 1:
+              raise SystemExit(f"Expected exactly one info expression function, found {len(starts)}")
+          i = starts[0]
+          lines[i] = lines[i].replace("GameSource? = try {", "GameSource? { return try {", 1)
+          ends = [j for j in range(i + 1, len(lines)) if "NameNotFoundException" in lines[j] and "{ null }" in lines[j]]
+          if not ends:
+              raise SystemExit("Could not locate the matching NameNotFoundException catch")
+          j = ends[0]
+          lines[j] = lines[j].replace("{ null }", "{ null } }", 1)
+          p.write_text("\n".join(lines) + "\n")
           PY
 
       - name: Build debug APK
