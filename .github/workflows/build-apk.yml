@@ -54,6 +54,13 @@ jobs:
         with:
           gradle-version: '8.2'
 
+      - name: Inspect failing Kotlin source
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          echo "---- Game.kt lines 20-48 ----"
+          nl -ba app/src/main/java/com/buckshot/launcher/Game.kt | sed -n '20,48p'
+
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon assembleDebug
